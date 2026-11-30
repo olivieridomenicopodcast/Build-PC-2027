@@ -373,3 +373,9 @@ code { background: var(--bg); border: 1px solid var(--line); border-radius: 10px
 .cmdbox, .gchat { padding: 12px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); font-family: ui-monospace, monospace; font-size: .8rem; word-break: break-all; }
 .gcmp { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .sec, .secrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .td, .tl { border-left: 3px solid var(--cy); padding-left: 10px; }
+
+/* software: scaricato / dopo i podcast */
+.sw.got { border-color: rgba(52,211,153,.55); opacity: .78; } .sw.got > header b { text-decoration: line-through; text-decoration-color: rgba(52,211,153,.7); }
+.chip.got-c { background: rgba(52,211,153,.18); color: var(--gr); } .chip.later-c { background: rgba(251,191,36,.16); color: #fbbf24; }
+.sw-chk { display: flex; gap: 14px; flex-wrap: wrap; padding: 8px 0 2px; border-top: 1px dashed var(--line); } .sw-chk label { display: flex; gap: 7px; align-items: center; font-size: .84rem; cursor: pointer; } .sw-chk input { accent-color: var(--gr); width: 18px; height: 18px; }
+.swsum { margin: 6px 0 0; font-size: .9rem; color: var(--mut); } .swsum b { color: var(--tx); }

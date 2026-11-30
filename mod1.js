@@ -21,11 +21,12 @@ const SOFT_FIELDS = [
   { k: 'priority', label: 'Priorità sul PC nuovo', type: 'select', options: SOFT_PRIO }, { k: 'version', label: 'Versione' },
   { k: 'where', label: 'Dove sta l\'installer o l\'eseguibile (cartella, OneDrive, disco esterno…)', type: 'textarea', rows: 2 },
   { k: 'url', label: 'Link per scaricarlo', type: 'url' }, { k: 'license', label: 'Codice / licenza', type: 'secret' },
+  { k: 'got', label: 'Già scaricato/installato sul PC nuovo', type: 'check' }, { k: 'later', label: 'Lo scarico solo dopo aver finito i podcast (resta sul vecchio PC fino ad allora)', type: 'check' },
   { k: 'renew', label: 'Rinnovo / scadenza abbonamento', type: 'date' }, { k: 'portable', label: 'Portatile (non si installa)', type: 'check' },
   { k: 'notes', label: 'Note (impostazioni, come attivarlo…)', type: 'textarea' }];
 COLLS.soft = { coll: softC, fields: SOFT_FIELDS, title: 'Software', render: () => renderSoft(), defaults: () => ({ category: SOFT_CATS[0], priority: 'Da valutare' }) };
 const softRenewals = () => softC.items.filter(s => s.renew && daysTo(s.renew) >= -7);
-let softQ = '', softCat = '', softPrio = '';
+let softQ = '', softCat = '', softPrio = '', softSt = '';
 
 const PS_CMD = "Get-ItemProperty HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*,HKLM:\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*,HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\* | Where-Object DisplayName | Select-Object DisplayName,DisplayVersion,Publisher | Sort-Object DisplayName -Unique | ConvertTo-Csv -NoTypeInformation | Set-Clipboard";
 function csvLine(l) { const out = []; let cur = '', q = false; for (let i = 0; i < l.length; i++) { const c = l[i]; if (c === '"') { if (q && l[i + 1] === '"') { cur += '"'; i++; } else q = !q; } else if (c === ',' && !q) { out.push(cur); cur = ''; } else cur += c; } out.push(cur); return out; }
@@ -49,31 +50,35 @@ async function softImport() {
 }
 function softListHtml() {
   const q = softQ.toLowerCase();
-  const items = softC.items.filter(s => (!q || (s.name + ' ' + s.notes + ' ' + s.where).toLowerCase().includes(q)) && (!softCat || s.category === softCat) && (!softPrio || s.priority === softPrio))
+  const items = softC.items.filter(s => (!q || (s.name + ' ' + s.notes + ' ' + s.where).toLowerCase().includes(q)) && (!softCat || s.category === softCat) && (!softPrio || s.priority === softPrio) && (!softSt || (softSt === 'got' ? s.got : softSt === 'todo' ? !s.got && !s.later : softSt === 'later' ? !s.got && s.later : true)))
     .sort((a, b) => SOFT_PRIO.indexOf(a.priority) - SOFT_PRIO.indexOf(b.priority) || a.name.localeCompare(b.name));
   if (!items.length) return '<p class="muted">Nessun programma con questi filtri.</p>';
-  return `<div class="slist">${items.map(s => `<article class="sw p-${SOFT_PRIO.indexOf(s.priority)}"><header><b>${esc(s.name)}</b><span class="chip">${esc(s.priority)}</span>${s.portable ? '<span class="chip">portatile</span>' : ''}<span class="muted small">${esc(s.category)}${s.version ? ' · v' + esc(s.version) : ''}</span></header>
+  return `<div class="slist">${items.map(s => `<article class="sw p-${SOFT_PRIO.indexOf(s.priority)}${s.got ? ' got' : ''}"><header><b>${esc(s.name)}</b>${s.got ? '<span class="chip got-c">✓ scaricato</span>' : s.later ? '<span class="chip later-c">⏳ dopo i podcast</span>' : ''}<span class="chip">${esc(s.priority)}</span>${s.portable ? '<span class="chip">portatile</span>' : ''}<span class="muted small">${esc(s.category)}${s.version ? ' · v' + esc(s.version) : ''}</span></header>
     ${s.where ? `<p><span class="muted small">📂 Dove sta:</span> ${esc(s.where)}</p>` : ''}${s.url ? `<p><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">Scarica ↗</a></p>` : ''}
-    ${s.license ? `<p><span class="muted small">🔑 Codice:</span> ${secretCell('soft', s, 'license')}</p>` : ''}${s.renew ? `<p><span class="muted small">🔁 Rinnovo:</span> ${fmtD(s.renew)} <em>(${dueLabel(s.renew)})</em></p>` : ''}${s.notes ? `<p class="small">${esc(s.notes)}</p>` : ''}${rowActs('soft', s.id)}</article>`).join('')}</div>`;
+    ${s.license ? `<p><span class="muted small">🔑 Codice:</span> ${secretCell('soft', s, 'license')}</p>` : ''}${s.renew ? `<p><span class="muted small">🔁 Rinnovo:</span> ${fmtD(s.renew)} <em>(${dueLabel(s.renew)})</em></p>` : ''}${s.notes ? `<p class="small">${esc(s.notes)}</p>` : ''}<div class="sw-chk"><label><input type="checkbox" data-swchk="got" data-id="${s.id}" ${s.got ? 'checked' : ''}><span>Scaricato sul PC nuovo</span></label>${s.got ? '' : `<label><input type="checkbox" data-swchk="later" data-id="${s.id}" ${s.later ? 'checked' : ''}><span>Dopo i podcast</span></label>`}</div>${rowActs('soft', s.id)}</article>`).join('')}</div>`;
 }
 function renderSoft() {
   const ess = softC.items.filter(s => s.priority === 'Essenziale').length;
   $('#view-soft').innerHTML = `
     <div class="head"><span class="chip">I programmi che mi porto dietro da sempre</span><h1>Software e licenze</h1>
-      <p class="muted">L'elenco di tutto quello che serve sul PC, con <b>dove sta l'installer</b>, il link, le note di attivazione e i <b>codici cifrati</b>. ${softC.items.length} programmi, ${ess} essenziali.</p></div>
+      <p class="muted">L'elenco di tutto quello che serve sul PC, con <b>dove sta l'installer</b>, il link, le note di attivazione e i <b>codici cifrati</b>. ${softC.items.length} programmi, ${ess} essenziali.</p>
+      <p class="swsum"><b>${softC.items.filter(x => x.got).length}</b> scaricati sul PC nuovo · <b>${softC.items.filter(x => !x.got && !x.later).length}</b> da scaricare · <b>${softC.items.filter(x => !x.got && x.later).length}</b> dopo i podcast</p></div>
     <div class="panel"><div class="dactions"><button class="btn primary" data-coll="soft" data-act="add">＋ Aggiungi</button><button class="btn" data-soft="import">📥 Importa dal vecchio PC</button><button class="btn" data-soft="export">⬇ Esporta elenco (senza codici)</button><button class="btn" data-soft="lock">${vault.key ? '🔓 Cassaforte sbloccata · blocca' : '🔒 Cassaforte bloccata'}</button></div>
       <p class="muted small">I <b>codici</b> sono cifrati con la password della cassaforte: nemmeno nel Sync (repository pubblico) sono leggibili senza. Se perdi la password, i codici non si recuperano.</p></div>
     <details class="panel"><summary><b>Come importare l'elenco dal vecchio PC</b></summary>
       <ol class="ul"><li>Sul <b>vecchio PC</b> apri PowerShell (tasto Windows, scrivi «PowerShell»).</li><li>Incolla questo comando e premi Invio (copia l'elenco negli appunti):</li></ol>
       <pre class="cmdbox">${esc(PS_CMD)}</pre><div class="dactions"><button class="btn" data-copytxt="${esc(PS_CMD)}">Copia il comando</button></div>
       <ol class="ul" start="3"><li>Torna qui, premi <b>«Importa dal vecchio PC»</b> e incolla il risultato.</li><li>In alternativa: <code>winget list</code> e incolla l'output.</li></ol></details>
-    <div class="panel"><div class="nm-grid f3"><label class="field"><span>Cerca</span><input id="soft-q" value="${esc(softQ)}" placeholder="Nome, note, percorso…"></label>
+    <div class="panel"><div class="nm-grid f4"><label class="field"><span>Cerca</span><input id="soft-q" value="${esc(softQ)}" placeholder="Nome, note, percorso…"></label>
       <label class="field"><span>Categoria</span><select id="soft-cat"><option value="">Tutte</option>${SOFT_CATS.map(c => `<option ${c === softCat ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
+      <label class="field"><span>Stato</span><select id="soft-st">${[['', 'Tutti'], ['todo', 'Da scaricare'], ['later', 'Dopo i podcast'], ['got', 'Già scaricati']].map(o => `<option value="${o[0]}" ${o[0] === softSt ? 'selected' : ''}>${o[1]}</option>`).join('')}</select></label>
       <label class="field"><span>Priorità</span><select id="soft-prio"><option value="">Tutte</option>${SOFT_PRIO.map(c => `<option ${c === softPrio ? 'selected' : ''}>${c}</option>`).join('')}</select></label></div></div>
     <div id="soft-list">${softListHtml()}</div>`;
 }
 document.addEventListener('input', e => { if (e.target.id === 'soft-q') { softQ = e.target.value; $('#soft-list').innerHTML = softListHtml(); } });
-document.addEventListener('change', e => { if (e.target.id === 'soft-cat') { softCat = e.target.value; $('#soft-list').innerHTML = softListHtml(); } if (e.target.id === 'soft-prio') { softPrio = e.target.value; $('#soft-list').innerHTML = softListHtml(); } });
+document.addEventListener('change', e => { if (e.target.id === 'soft-st') { softSt = e.target.value; $('#soft-list').innerHTML = softListHtml(); }
+  const sc = e.target.closest && e.target.closest('[data-swchk]'); if (sc) { const it = softC.items.find(x => x.id === sc.dataset.id); if (it) { it[sc.dataset.swchk] = sc.checked; if (it.got) it.later = false; softC.save(); renderSoft(); } return; }
+  if (e.target.id === 'soft-cat') { softCat = e.target.value; $('#soft-list').innerHTML = softListHtml(); } if (e.target.id === 'soft-prio') { softPrio = e.target.value; $('#soft-list').innerHTML = softListHtml(); } });
 document.addEventListener('click', async e => {
   const t = e.target.closest('[data-soft]'); if (!t) return;
   if (t.dataset.soft === 'import') softImport();
