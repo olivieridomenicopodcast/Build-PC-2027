@@ -63,7 +63,7 @@ function renderSoft() {
     <div class="head"><span class="chip">I programmi che mi porto dietro da sempre</span><h1>Software e licenze</h1>
       <p class="muted">L'elenco di tutto quello che serve sul PC, con <b>dove sta l'installer</b>, il link, le note di attivazione e i <b>codici cifrati</b>. ${softC.items.length} programmi, ${ess} essenziali.</p>
       <p class="swsum"><b>${softC.items.filter(x => x.got).length}</b> scaricati sul PC nuovo · <b>${softC.items.filter(x => !x.got && !x.later).length}</b> da scaricare · <b>${softC.items.filter(x => !x.got && x.later).length}</b> dopo i podcast</p></div>
-    <div class="panel"><div class="dactions"><button class="btn primary" data-coll="soft" data-act="add">＋ Aggiungi</button><button class="btn" data-soft="import">📥 Importa dal vecchio PC</button><button class="btn" data-soft="export">⬇ Esporta elenco (senza codici)</button><button class="btn" data-soft="lock">${vault.key ? '🔓 Cassaforte sbloccata · blocca' : '🔒 Cassaforte bloccata'}</button></div>
+    <div class="panel"><div class="dactions"><button class="btn primary" data-coll="soft" data-act="add">＋ Aggiungi</button><button class="btn" data-soft="import">📥 Importa dal vecchio PC</button><button class="btn" data-soft="export">⬇ Esporta elenco (senza codici)</button><button class="btn" data-soft="lock">${vault.key ? '🔓 Cassaforte sbloccata · dimentica la password qui' : '🔒 Cassaforte bloccata'}</button></div>
       <p class="muted small">I <b>codici</b> sono cifrati con la password della cassaforte: nemmeno nel Sync (repository pubblico) sono leggibili senza. Se perdi la password, i codici non si recuperano.</p></div>
     <details class="panel"><summary><b>Come importare l'elenco dal vecchio PC</b></summary>
       <ol class="ul"><li>Sul <b>vecchio PC</b> apri PowerShell (tasto Windows, scrivi «PowerShell»).</li><li>Incolla questo comando e premi Invio (copia l'elenco negli appunti):</li></ol>
@@ -82,7 +82,7 @@ document.addEventListener('change', e => { if (e.target.id === 'soft-st') { soft
 document.addEventListener('click', async e => {
   const t = e.target.closest('[data-soft]'); if (!t) return;
   if (t.dataset.soft === 'import') softImport();
-  else if (t.dataset.soft === 'lock') { if (vault.key) { vault.key = null; renderSoft(); } else { await vault.ensure(); renderSoft(); } }
+  else if (t.dataset.soft === 'lock') { if (vault.key) { vault.forget(); renderSoft(); } else { await vault.ensure(); renderSoft(); } }
   else if (t.dataset.soft === 'export') { const txt = softC.items.map(s => `${s.name}${s.version ? ' v' + s.version : ''} [${s.priority}] - ${s.category}${s.where ? ' - ' + s.where : ''}${s.url ? ' - ' + s.url : ''}`).join('\n'); const b = new Blob([txt], { type: 'text/plain' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'software.txt'; a.click(); }
 });
 

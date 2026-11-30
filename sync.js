@@ -10,7 +10,7 @@ let syncCfg = { ...SYNC_DEF };
 try { Object.assign(syncCfg, JSON.parse(localStorage.getItem(SYNC_KEY) || '{}')); } catch (e) { /* ignore */ }
 if (syncCfg.path === 'sync/build-pc-state.json') syncCfg.path = SYNC_DEF.path;     // il vecchio file in chiaro non si usa più
 const syncSave = () => { try { localStorage.setItem(SYNC_KEY, JSON.stringify(syncCfg)); } catch (e) { /* ignore */ } };
-const SYNC_EXCL = new Set([SYNC_KEY, VAULT_KEY]);
+const SYNC_EXCL = new Set([SYNC_KEY, VAULT_KEY, VPASS_KEY]);
 
 const u8enc = s => b64e(new TextEncoder().encode(s));
 const u8dec = s => new TextDecoder().decode(b64d(s));
@@ -81,7 +81,7 @@ async function syncPull() {
     if (m && m.salt === d.salt && vault.key) { key = vault.key; try { text = await vault.decWith(key, d.ct); } catch (e) { key = null; } }
     for (let i = 0; i < 3 && text == null; i++) {
       const p = await askPass(i ? 'Password errata, riprova.' : 'Password della cassaforte con cui hai cifrato i dati.'); if (p == null) break;
-      try { key = await vault.derive(p, d.salt); text = await vault.decWith(key, d.ct); } catch (e) { text = null; }
+      try { key = await vault.derive(p, d.salt); text = await vault.decWith(key, d.ct); if (text != null) vault.remember(p); } catch (e) { text = null; }
     }
     document.getElementById('sync-dlg').showModal();
     if (text == null) return syncSetMsg('Non riesco a decifrare: password errata o annullato.', 'err');

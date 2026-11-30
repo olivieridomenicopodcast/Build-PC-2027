@@ -39,11 +39,14 @@ function askPass(msg, confirm = false) {
 }
 
 /* ---------- cassaforte ---------- */
-const VAULT_KEY = 'buildpc2027_vault';
+const VAULT_KEY = 'buildpc2027_vault', VPASS_KEY = 'buildpc2027_vpass';
 const vault = {
   key: null,
   meta() { try { return JSON.parse(localStorage.getItem(VAULT_KEY) || 'null'); } catch (e) { return null; } },
   exists() { return !!this.meta(); },
+  remember(p) { try { localStorage.setItem(VPASS_KEY, p); } catch (e) { /* ignore */ } },
+  forget() { try { localStorage.removeItem(VPASS_KEY); } catch (e) { /* ignore */ } this.key = null; },
+  saved() { try { return localStorage.getItem(VPASS_KEY) || ''; } catch (e) { return ''; } },
   async derive(pass, saltB64) {
     const km = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
     return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64d(saltB64), iterations: 250000, hash: 'SHA-256' }, km, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
@@ -57,14 +60,15 @@ const vault = {
   async setup(pass, saltB64) {
     const salt = saltB64 || b64e(crypto.getRandomValues(new Uint8Array(16)));
     this.key = await this.derive(pass, salt);
-    localStorage.setItem(VAULT_KEY, JSON.stringify({ salt, check: await this.encWith(this.key, 'ok') }));
+    localStorage.setItem(VAULT_KEY, JSON.stringify({ salt, check: await this.encWith(this.key, 'ok') })); this.remember(pass);
   },
   async unlock(pass) {
     const m = this.meta(); if (!m) return false;
-    try { const k = await this.derive(pass, m.salt); if ((await this.decWith(k, m.check)) !== 'ok') return false; this.key = k; return true; } catch (e) { return false; }
+    try { const k = await this.derive(pass, m.salt); if ((await this.decWith(k, m.check)) !== 'ok') return false; this.key = k; this.remember(pass); return true; } catch (e) { return false; }
   },
   async ensure() {
     if (this.key) return true;
+    if (this.exists() && this.saved() && await this.unlock(this.saved())) return true;
     if (!this.exists()) {
       const p = await askPass('Crea la password della cassaforte. Cifra i codici e la sincronizzazione. Se la perdi, i dati cifrati NON si recuperano.', true);
       if (!p) return false; await this.setup(p); return true;
