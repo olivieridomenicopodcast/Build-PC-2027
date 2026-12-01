@@ -28,7 +28,9 @@ const manC = coll('man', 'buildpc2027_man', [
   { title: 'Controllo ventole e pompa dell\'AIO (rumori)', months: 6, last: '', notes: '' },
   { title: 'Backup completo sul disco esterno', months: 1, last: '', notes: 'Oltre a OneDrive.' },
   { title: 'Salvataggio dei dati di questa app (Sync cifrato)', months: 1, last: '', notes: '' },
+  { title: 'Valuta se serve un upgrade del PC', months: 24, last: '', notes: 'Controlla lo spazio sull\'SSD (il primo a riempirsi: basta un SSD in più), poi la scheda video verso il 2030. La CPU può aspettare. Sostituzione completa del PC: da pensare dal 2031-2032.' },
 ]);
+if (!store.get('buildpc2027_man_upg', false)) { if (!manC.items.some(m => /upgrade/i.test(m.title))) { manC.items.push({ id: uid(), ...{title: 'Valuta se serve un upgrade del PC', months: 24, last: '', notes: 'Controlla lo spazio sull\'SSD (il primo a riempirsi: basta un SSD in più), poi la scheda video verso il 2030. La CPU può aspettare. Sostituzione completa del PC: da pensare dal 2031-2032.'} }); manC.save(); } store.set('buildpc2027_man_upg', true); }
 COLLS.man = { coll: manC, title: 'Manutenzione', render: () => renderMan(), defaults: () => ({ months: 3 }), fields: [
   { k: 'title', label: 'Cosa fare', req: true }, { k: 'months', label: 'Ogni quanti mesi', type: 'number', req: true }, { k: 'last', label: 'Ultima volta', type: 'date' }, { k: 'notes', label: 'Note', type: 'textarea' }] };
 const manNext = m => addMonthsISO(m.last || pc.purchased, +m.months || 1);
