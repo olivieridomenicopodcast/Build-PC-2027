@@ -52,16 +52,17 @@ function collectStore() {
   const o = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('buildpc2027') && !SYNC_EXCL.has(k)) o[k] = localStorage.getItem(k); } return o;
 }
 
+/* La chiave di cifratura deriva dal token GitHub (che hai già solo tu): nessuna password da inserire.
+   Nel file cifrato viaggiano anche i dati della cassaforte (codici), così su un altro dispositivo si aprono da soli. */
 async function syncPush() {
   if (!syncGuard()) return;
   try {
-    syncSetMsg('Sblocco la cassaforte…', 'wait'); document.getElementById('sync-dlg').close();
-    const ok = await vault.ensure(); document.getElementById('sync-dlg').showModal();
-    if (!ok) return syncSetMsg('Servono la password della cassaforte per cifrare.', 'err');
     syncSetMsg('Cifro e carico…', 'wait');
     await syncEnsureBranch(); const rem = await syncRemote();
     const payload = { app: 'build-pc-2027', build: APP_BUILD, savedAt: new Date().toISOString(), store: collectStore() };
-    const file = { fmt: 'enc1', app: 'build-pc-2027', build: APP_BUILD, savedAt: payload.savedAt, salt: vault.meta().salt, ct: await vault.encWith(vault.key, JSON.stringify(payload)) };
+    const vm = vault.meta(); if (vm) payload.vault = { meta: vm, pass: vault.saved() };
+    const salt = b64e(crypto.getRandomValues(new Uint8Array(16))), key = await vault.derive(syncCfg.token, salt);
+    const file = { fmt: 'enc2', kdf: 'token', app: 'build-pc-2027', build: APP_BUILD, savedAt: payload.savedAt, salt, ct: await vault.encWith(key, JSON.stringify(payload)) };
     const body = { message: 'Sync dati cifrati', branch: syncCfg.branch, content: u8enc(JSON.stringify(file) + '\n') }; if (rem) body.sha = rem.sha;
     const r = await fetch(syncUrl(), { method: 'PUT', headers: { ...syncHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     if (!r.ok) throw await syncErr(r);
@@ -75,20 +76,33 @@ async function syncPull() {
     syncSetMsg('Pull in corso…', 'wait');
     const rem = await syncRemote(); if (!rem) return syncSetMsg('Nessun dato sul branch «' + syncCfg.branch + '»: fai prima un Push.', 'err');
     const d = rem.data;
-    if (d.fmt !== 'enc1') return syncSetMsg('Il file sul repository è nel vecchio formato non cifrato: fai prima un Push da un dispositivo con i dati aggiornati.', 'err');
-    document.getElementById('sync-dlg').close();
-    let key = null, text = null; const m = vault.meta();
-    if (m && m.salt === d.salt && vault.key) { key = vault.key; try { text = await vault.decWith(key, d.ct); } catch (e) { key = null; } }
-    for (let i = 0; i < 3 && text == null; i++) {
-      const p = await askPass(i ? 'Password errata, riprova.' : 'Password della cassaforte con cui hai cifrato i dati.'); if (p == null) break;
-      try { key = await vault.derive(p, d.salt); text = await vault.decWith(key, d.ct); if (text != null) vault.remember(p); } catch (e) { text = null; }
+    if (d.fmt !== 'enc2' && d.fmt !== 'enc1') return syncSetMsg('Il file sul repository è nel vecchio formato non cifrato: fai prima un Push da un dispositivo con i dati aggiornati.', 'err');
+    let text = null;
+    if (d.fmt === 'enc2') {
+      try { text = await vault.decWith(await vault.derive(syncCfg.token, d.salt), d.ct); } catch (e) { text = null; }
+      if (text == null) {   // file cifrato con un altro token
+        document.getElementById('sync-dlg').close();
+        for (let i = 0; i < 3 && text == null; i++) {
+          const t = await askPass(i ? 'Token errato, riprova.' : 'Questi dati sono stati cifrati con un altro token. Incolla il token che usavi quando hai fatto il Push.'); if (t == null) break;
+          try { text = await vault.decWith(await vault.derive(t.trim(), d.salt), d.ct); } catch (e) { text = null; }
+        }
+        document.getElementById('sync-dlg').showModal();
+      }
+    } else {   // vecchio formato (build 35-40), cifrato con la password della cassaforte
+      document.getElementById('sync-dlg').close();
+      const m = vault.meta();
+      if (m && m.salt === d.salt && vault.saved()) { try { text = await vault.decWith(await vault.derive(vault.saved(), d.salt), d.ct); } catch (e) { text = null; } }
+      for (let i = 0; i < 3 && text == null; i++) {
+        const p = await askPass(i ? 'Password errata, riprova.' : 'Questi dati sono nel vecchio formato: inserisci la password della cassaforte (serve solo questa volta).'); if (p == null) break;
+        try { text = await vault.decWith(await vault.derive(p, d.salt), d.ct); if (text != null) { await vault.setup(p, d.salt); } } catch (e) { text = null; }
+      }
+      document.getElementById('sync-dlg').showModal();
     }
-    document.getElementById('sync-dlg').showModal();
-    if (text == null) return syncSetMsg('Non riesco a decifrare: password errata o annullato.', 'err');
+    if (text == null) return syncSetMsg('Non riesco a decifrare i dati (token o password errati, oppure annullato).', 'err');
     if (!confirm('Il Pull sostituisce i dati di questo dispositivo con quelli salvati il ' + new Date(d.savedAt).toLocaleString('it-IT') + '. Continuare?')) return syncSetMsg('Pull annullato.', '');
-    if (!m || m.salt !== d.salt) { localStorage.setItem(VAULT_KEY, JSON.stringify({ salt: d.salt, check: await vault.encWith(key, 'ok') })); }
-    vault.key = key;
-    const payload = JSON.parse(text); Object.entries(payload.store || {}).forEach(([k, v]) => { if (k.startsWith('buildpc2027') && !SYNC_EXCL.has(k)) localStorage.setItem(k, v); });
+    const payload = JSON.parse(text);
+    Object.entries(payload.store || {}).forEach(([k, v]) => { if (k.startsWith('buildpc2027') && !SYNC_EXCL.has(k)) localStorage.setItem(k, v); });
+    if (payload.vault && payload.vault.meta) { localStorage.setItem(VAULT_KEY, JSON.stringify(payload.vault.meta)); if (payload.vault.pass) vault.remember(payload.vault.pass); vault.key = null; }
     syncSetMsg('Pull completato ✓ Ricarico…', 'ok'); setTimeout(() => location.reload(), 600);
   } catch (e) { syncSetMsg(e.message, 'err'); }
 }

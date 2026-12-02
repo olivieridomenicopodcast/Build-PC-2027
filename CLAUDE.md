@@ -30,3 +30,4 @@ Web app statica (HTML/CSS/JS, nessuna build). Avvio: `python3 -m http.server`.
 - `core2.js`: framework collezioni (`coll`, `COLLS`, `openForm`), cassaforte `vault` (PBKDF2+AES-GCM, campi `enc1:`). `search.js`: menu `TABS` e ricerca globale.
 - Il repo è PUBBLICO: `sync.js` cifra tutto (formato `enc1`) con la password della cassaforte; token e password solo in localStorage/memoria. Mai codici, numeri d'ordine o dati personali nel codice.
 - PWA: `manifest.webmanifest`, `sw.js` (rete prima), `pwa.js`.
+- Sync (build 44+): chiave di cifratura derivata dal token GitHub (formato `enc2`), nessuna password da inserire; nel payload cifrato viaggiano anche meta e password della cassaforte. Il vecchio formato `enc1` (password cassaforte) si legge ancora al Pull.
