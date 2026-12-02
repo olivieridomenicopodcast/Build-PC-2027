@@ -3,7 +3,7 @@
    ============================================================ */
 const TABS = {
   home: ['🏠', 'Home'], soft: ['🧰', 'Software'], restore: ['🛟', 'Ripristino'], docs: ['🛡️', 'Garanzie e assistenza'], man: ['🧹', 'Manutenzione'], diario: ['📓', 'Diario'],
-  diag: ['🩺', 'Diagnosi'], manual: ['📖', 'Manuale e link'], giochi: ['🎮', 'Giochi'], post: ['🎛️', 'Postazione'], builder: ['🛠️', 'Builder'], dual: ['🖥️', 'Dual PC'], chk: ['✅', 'Checklist'],
+  diag: ['🩺', 'Diagnosi'], manual: ['📖', 'Manuale e link'], giochi: ['🎮', 'Giochi'], post: ['🎛️', 'Postazione'], usb: ['🔌', 'Porte USB'], builder: ['🛠️', 'Builder'], dual: ['🖥️', 'Dual PC'], chk: ['✅', 'Checklist'],
   riepilogo: ['🗃️', 'Old · Riepilogo'], cmp: ['🗃️', 'Old · Confronta'], wish: ['🗃️', 'Old · Desideri'], mercato: ['🗃️', 'Old · Prezzi e mercato'],
 };
 const OLD_TABS = ['riepilogo', 'cmp', 'wish', 'mercato'];
@@ -19,6 +19,7 @@ function searchIndex() {
   linksC.items.forEach(l => add('manual', l.name, l.cat));
   manualC.items.forEach(m => add('manual', m.title, m.text));
   postC.items.forEach(p => add('post', p.name, [p.type, p.model, p.notes].join(' ')));
+  usbC.items.forEach(p => add('usb', p.device || ('Libera · ' + p.name), [p.zone, p.name, p.kind, p.notes].join(' ')));
   DIAG.forEach(d => add('diag', d[0], d[1].join(' ')));
   PC_PARTS.forEach(p => add('home', p.label + ': ' + p.name, p.spec));
   (typeof wish !== 'undefined' ? wish.items : []).forEach(w => add('wish', w.title, [w.shop, w.note].join(' ')));

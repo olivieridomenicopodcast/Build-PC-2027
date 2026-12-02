@@ -362,7 +362,7 @@ function renderBuilder(parts = ['controls', 'pickers', 'side', 'verdict']) {
    NAVIGAZIONE + EVENTI
    ============================================================ */
 const RENDERERS = { home: () => renderHome(), soft: () => renderSoft(), restore: () => renderRestore(), docs: () => renderDocs(), man: () => renderMan(), diario: () => renderDiario(),
-  diag: () => renderDiag(), manual: () => renderManual(), giochi: () => renderGiochi(), post: () => renderPost(), builder: () => renderBuilder(), dual: () => renderDual(), chk: () => renderChk(),
+  diag: () => renderDiag(), manual: () => renderManual(), giochi: () => renderGiochi(), post: () => renderPost(), usb: () => renderUsb(), builder: () => renderBuilder(), dual: () => renderDual(), chk: () => renderChk(),
   riepilogo: () => renderRiepilogo(), cmp: () => renderCmp(), wish: () => renderWish(), mercato: () => renderMercato() };
 function showTab(t, scroll = true) {
   if (!RENDERERS[t]) t = 'home';
