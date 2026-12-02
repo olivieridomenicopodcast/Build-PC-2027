@@ -19,7 +19,7 @@ function searchIndex() {
   linksC.items.forEach(l => add('manual', l.name, l.cat));
   manualC.items.forEach(m => add('manual', m.title, m.text));
   postC.items.forEach(p => add('post', p.name, [p.type, p.model, p.notes].join(' ')));
-  usbC.items.forEach(p => add('usb', p.device || ('Libera · ' + p.name), [p.zone, p.name, p.kind, p.notes].join(' ')));
+  usbSearch(add);
   DIAG.forEach(d => add('diag', d[0], d[1].join(' ')));
   PC_PARTS.forEach(p => add('home', p.label + ': ' + p.name, p.spec));
   (typeof wish !== 'undefined' ? wish.items : []).forEach(w => add('wish', w.title, [w.shop, w.note].join(' ')));
