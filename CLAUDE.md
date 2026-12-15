@@ -31,4 +31,3 @@ Web app statica (HTML/CSS/JS, nessuna build). Avvio: `python3 -m http.server`.
 - Il repo è PUBBLICO: `sync.js` cifra tutto (formato `enc1`) con la password della cassaforte; token e password solo in localStorage/memoria. Mai codici, numeri d'ordine o dati personali nel codice.
 - PWA: `manifest.webmanifest`, `sw.js` (rete prima), `pwa.js`.
 - Sync (build 44+): chiave di cifratura derivata dal token GitHub (formato `enc2`), nessuna password da inserire; nel payload cifrato viaggiano anche meta e password della cassaforte. Il vecchio formato `enc1` (password cassaforte) si legge ancora al Pull.
-- Tempo di gioco (build 45+): `play.js`, cronometro sessioni con pausa; chiave `buildpc2027_play` (incluso nel Sync).
